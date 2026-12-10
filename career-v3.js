@@ -1,3 +1,4 @@
+import { extractBanca, stripPrintNoise } from './banca-intake-v11.mjs?v=20261210-1';
 const C = {
   doc: null,
   candidates: [],
@@ -261,9 +262,17 @@ function firstMatch(text, patterns) {
 }
 
 function extractCandidate(text, sourceName = 'Entrada manual') {
-  const clean = String(text || '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ');
+  const clean = stripPrintNoise(String(text || '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' '));
   const article=extractJournalArticle(clean,sourceName);
   if(article)return article;
+  const banca=extractBanca(clean);
+  if(banca){
+    const found=[banca.title,banca.person,banca.year,banca.kindLabel,banca.institution,banca.program].filter(Boolean).length;
+    return {id:uid(),type:'banca',title:banca.title,year:banca.year,institution:banca.institution,event:banca.program,local:'',city:'',country:'Brasil',
+      role:banca.kindLabel||'Participação em banca',hours:'',person:banca.person,
+      notes:[banca.sessionDate?'Sessão em '+banca.sessionDate+'.':'',banca.kindLabel?'':'Tipo de banca não identificado no documento: informe se foi qualificação ou defesa.'].filter(Boolean).join(' '),
+      sourceName,text:clean,status:'ready',confidence:Math.min(96,40+found*9)};
+  }
   const year = (clean.match(/\b(20\d{2}|19\d{2})\b/) || [])[1] || '';
   const hours = (clean.match(/(?:carga hor[aá]ria|dura[cç][aã]o)[^0-9]{0,20}(\d{1,4})\s*(?:h|horas?)/i) || [])[1] || '';
   let title = firstMatch(clean, [/(?:t[ií]tulo|tema)\s*[:\-–]\s*([^\n]{5,220})/i, /(?:palestra|confer[eê]ncia|minicurso|curso|trabalho)\s+["“']([^"”'\n]{5,220})/i, /["“]([^"”\n]{8,220})["”]/]);
